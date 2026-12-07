@@ -23,6 +23,7 @@ public:
         const Camera3D &worldCamera,
         const Vector3 &positionOffset,
         const Vector3 &rotationOffsetDegrees,
+        float fieldOfView,
         float deltaTime
     );
     bool PlayAnimation(const std::string &animationName, bool loop = false);

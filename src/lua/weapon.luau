@@ -1,7 +1,12 @@
 local runService = game:GetService("RunService")
 local input = game:GetService("UserInputService")
 local gun = game:GetService("Weapon")
+local viewModel = game:GetService("ViewModel")
 local animator = gun.Animator
+
+viewModel.PositionOffset = Vector3.new(0, -1.548, -0.16)
+viewModel.RotationOffset = Vector3.new(0, 90, 0)
+viewModel.Camera.FieldOfView = 55
 
 local capacity = 30
 local fireRate = 0.1
@@ -32,7 +37,7 @@ local function syncState()
     gun.MagazineAmmo = magazine
     gun.ReserveAmmo = reserve
     gun.HudVisible = state == "Ready" or state == "Firing" or state == "Reloading"
-    gun.ViewModelVisible = state ~= "Holstered"
+    viewModel.Visible = state ~= "Holstered"
 end
 
 local function play(name, looped)

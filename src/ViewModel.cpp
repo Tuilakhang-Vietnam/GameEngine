@@ -90,6 +90,7 @@ void ViewModel::Update(
     const Camera3D &worldCamera,
     const Vector3 &positionOffset,
     const Vector3 &rotationOffsetDegrees,
+    float fieldOfView,
     float deltaTime
 )
 {
@@ -99,7 +100,7 @@ void ViewModel::Update(
     }
 
     camera_ = worldCamera;
-    camera_.fovy = 55.0f;
+    camera_.fovy = fieldOfView;
     animator_.Update(deltaTime);
 
     const Vector3 forward = Vector3Normalize(

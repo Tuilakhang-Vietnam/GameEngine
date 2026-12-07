@@ -1,4 +1,5 @@
 #include "Arguments.h"
+#include "EmbeddedAssets.h"
 #include "LuauRuntime.h"
 #include "Physics.h"
 #include "Players.h"
@@ -19,6 +20,13 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    std::string error;
+    if (!ge::PrepareEmbeddedAssets(error))
+    {
+        TraceLog(LOG_ERROR, "Failed to prepare embedded assets: %s", error.c_str());
+        return 1;
+    }
+
     Render render;
     if (!render.Initialize(arguments))
     {
@@ -26,7 +34,6 @@ int main(int argc, char **argv)
     }
 
     ge::Scene scene;
-    std::string error;
     if (!scene.LoadMap("assets/maps/default.map", error))
     {
         TraceLog(LOG_ERROR, "Failed to load map: %s", error.c_str());
@@ -70,8 +77,6 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    const Vector3 viewModelPositionOffset = {0.0f, -1.548f, -0.16f};
-    const Vector3 viewModelRotationOffset = {0.0f, 90.0f, 0.0f};
     DisableCursor();
     while (!render.ShouldClose())
     {
@@ -94,8 +99,9 @@ int main(int argc, char **argv)
         };
         viewModel.Update(
             worldCamera,
-            viewModelPositionOffset,
-            viewModelRotationOffset,
+            runtime.GetViewModelPositionOffset(),
+            runtime.GetViewModelRotationOffset(),
+            runtime.GetViewModelFieldOfView(),
             deltaTime
         );
         render.Draw(

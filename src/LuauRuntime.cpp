@@ -57,6 +57,8 @@ enum class ObjectKind
     RunService,
     Input,
     Weapon,
+    ViewModel,
+    ViewModelCamera,
     Animator,
     Animation,
     AnimationTrack,
@@ -344,6 +346,10 @@ int GetService(lua_State *state)
     else if (std::string(serviceName) == "Weapon")
     {
         PushObject(state, object->runtime, ObjectKind::Weapon);
+    }
+    else if (std::string(serviceName) == "ViewModel")
+    {
+        PushObject(state, object->runtime, ObjectKind::ViewModel);
     }
     else if (std::string(serviceName) == "Players")
     {
@@ -1095,6 +1101,58 @@ int ObjectIndex(lua_State *state)
             return 1;
         }
     }
+    else if (object->kind == ObjectKind::ViewModel)
+    {
+        if (property == "PositionOffset")
+        {
+            PushVector3(state, object->runtime->GetViewModelPositionOffset());
+            return 1;
+        }
+        if (property == "RotationOffset")
+        {
+            PushVector3(state, object->runtime->GetViewModelRotationOffset());
+            return 1;
+        }
+        if (property == "Visible")
+        {
+            lua_pushboolean(state, object->runtime->IsViewModelVisible());
+            return 1;
+        }
+        if (property == "Camera")
+        {
+            PushObject(state, object->runtime, ObjectKind::ViewModelCamera);
+            return 1;
+        }
+    }
+    else if (object->kind == ObjectKind::ViewModelCamera)
+    {
+        const Camera3D &camera = LuaRuntimeAccess::ViewModelFor(*object->runtime).GetCamera();
+        if (property == "ClassName")
+        {
+            lua_pushstring(state, "Camera");
+            return 1;
+        }
+        if (property == "Position")
+        {
+            PushVector3(state, camera.position);
+            return 1;
+        }
+        if (property == "Target")
+        {
+            PushVector3(state, camera.target);
+            return 1;
+        }
+        if (property == "Up")
+        {
+            PushVector3(state, camera.up);
+            return 1;
+        }
+        if (property == "FieldOfView")
+        {
+            lua_pushnumber(state, object->runtime->GetViewModelFieldOfView());
+            return 1;
+        }
+    }
     else if (object->kind == ObjectKind::Animator)
     {
         if (property == "LoadAnimation")
@@ -1302,6 +1360,32 @@ int ObjectNewIndex(lua_State *state)
             object->runtime->SetViewModelVisible(lua_toboolean(state, 3) != 0);
             return 0;
         }
+    }
+    if (object->kind == ObjectKind::ViewModel)
+    {
+        Vector3 value{};
+        if (property == "PositionOffset" && ReadVector3(state, 3, value))
+        {
+            object->runtime->SetViewModelPositionOffset(value);
+            return 0;
+        }
+        if (property == "RotationOffset" && ReadVector3(state, 3, value))
+        {
+            object->runtime->SetViewModelRotationOffset(value);
+            return 0;
+        }
+        if (property == "Visible")
+        {
+            object->runtime->SetViewModelVisible(lua_toboolean(state, 3) != 0);
+            return 0;
+        }
+    }
+    if (object->kind == ObjectKind::ViewModelCamera && property == "FieldOfView")
+    {
+        object->runtime->SetViewModelFieldOfView(
+            static_cast<float>(luaL_checknumber(state, 3))
+        );
+        return 0;
     }
     luaL_error(state, "cannot assign property '%s'", key);
     return 0;
@@ -1598,6 +1682,21 @@ bool LuauRuntime::IsViewModelVisible() const
     return viewModelVisible_;
 }
 
+Vector3 LuauRuntime::GetViewModelPositionOffset() const
+{
+    return viewModelPositionOffset_;
+}
+
+Vector3 LuauRuntime::GetViewModelRotationOffset() const
+{
+    return viewModelRotationOffset_;
+}
+
+float LuauRuntime::GetViewModelFieldOfView() const
+{
+    return viewModelFieldOfView_;
+}
+
 void LuauRuntime::SetMagazineAmmo(int value)
 {
     magazineAmmo_ = std::max(0, value);
@@ -1616,6 +1715,24 @@ void LuauRuntime::SetHudVisible(bool visible)
 void LuauRuntime::SetViewModelVisible(bool visible)
 {
     viewModelVisible_ = visible;
+}
+
+void LuauRuntime::SetViewModelPositionOffset(Vector3 value)
+{
+    viewModelPositionOffset_ = value;
+}
+
+void LuauRuntime::SetViewModelRotationOffset(Vector3 value)
+{
+    viewModelRotationOffset_ = value;
+}
+
+void LuauRuntime::SetViewModelFieldOfView(float value)
+{
+    if (std::isfinite(value) && value > 1.0f && value < 179.0f)
+    {
+        viewModelFieldOfView_ = value;
+    }
 }
 
 SceneNode *LuauRuntime::CreateDetachedPart()

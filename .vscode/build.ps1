@@ -2,12 +2,16 @@ $ErrorActionPreference = 'Stop'
 
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $compiler = Join-Path $env:USERPROFILE 'mingw64\bin\g++.exe'
+$resourceCompiler = Join-Path $env:USERPROFILE 'mingw64\bin\windres.exe'
 $outputDirectory = Join-Path $workspaceRoot 'build'
 $objectDirectory = Join-Path $outputDirectory 'obj'
 $outputFile = Join-Path $outputDirectory 'GameEngine.exe'
 
 if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
     throw "g++ was not found at '$compiler'. Install MinGW-w64 or update compilerPath in .vscode\c_cpp_properties.json."
+}
+if (-not (Test-Path -LiteralPath $resourceCompiler -PathType Leaf)) {
+    throw "windres was not found at '$resourceCompiler'. Install MinGW-w64 or update the build script."
 }
 
 $sources = @(
@@ -22,6 +26,63 @@ if ($sources.Count -eq 0) {
 
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $objectDirectory -Force | Out-Null
+
+$generatedDirectory = Join-Path $outputDirectory 'generated'
+New-Item -ItemType Directory -Path $generatedDirectory -Force | Out-Null
+$manifestFile = Join-Path $generatedDirectory 'EmbeddedAssetsManifest.h'
+$resourceFile = Join-Path $generatedDirectory 'EmbeddedAssets.rc'
+$resourceObject = Join-Path $objectDirectory 'EmbeddedAssets.res.o'
+
+function Write-GeneratedFile([string]$path, [string[]]$lines) {
+    $content = ($lines -join "`r`n") + "`r`n"
+    if ((Test-Path -LiteralPath $path -PathType Leaf) -and
+        [System.IO.File]::ReadAllText($path) -ceq $content) {
+        return
+    }
+    [System.IO.File]::WriteAllText($path, $content)
+}
+
+$embeddedFiles = @(
+    Get-ChildItem -LiteralPath (Join-Path $workspaceRoot 'assets') -File -Recurse
+    Get-ChildItem -LiteralPath (Join-Path $workspaceRoot 'src\lua') -File -Recurse
+) | Sort-Object -Property FullName
+
+$manifestLines = @(
+    '#pragma once'
+    ''
+    'namespace ge'
+    '{'
+    'struct EmbeddedAsset'
+    '{'
+    '    int resourceId;'
+    '    const char *path;'
+    '};'
+    ''
+    'inline constexpr EmbeddedAsset embeddedAssets[] ='
+    '{'
+)
+$resourceLines = @()
+$resourceId = 1000
+foreach ($file in $embeddedFiles) {
+    $relativePath = $file.FullName.Substring($workspaceRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+    $resourcePath = $file.FullName -replace '\\', '/'
+    $manifestLines += "    { $resourceId, `"$relativePath`" },"
+    $resourceLines += "$resourceId RCDATA `"$resourcePath`""
+    $resourceId++
+}
+$manifestLines += @('};', '}')
+Write-GeneratedFile $manifestFile $manifestLines
+Write-GeneratedFile $resourceFile $resourceLines
+
+if (-not (Test-Path -LiteralPath $resourceObject -PathType Leaf) -or
+    (Get-Item -LiteralPath $resourceFile).LastWriteTimeUtc -gt
+        (Get-Item -LiteralPath $resourceObject).LastWriteTimeUtc) {
+    Write-Host 'Embedding assets and Luau scripts'
+    & $resourceCompiler '--input' $resourceFile '--output' $resourceObject '--output-format' 'coff'
+    if ($LASTEXITCODE -ne 0) {
+        throw "windres failed with exit code $LASTEXITCODE."
+    }
+}
 
 function Test-HeadersChanged([string]$objectFile) {
     $dependencyFile = [System.IO.Path]::ChangeExtension($objectFile, '.d')
@@ -66,6 +127,7 @@ $expectedObjectFiles = New-Object 'System.Collections.Generic.HashSet[string]' (
 foreach ($objectFile in $objectFiles) {
     [void]$expectedObjectFiles.Add($objectFile)
 }
+[void]$expectedObjectFiles.Add($resourceObject)
 
 Get-ChildItem -LiteralPath $objectDirectory -Filter '*.o' -File -Recurse |
     Where-Object { -not $expectedObjectFiles.Contains($_.FullName) } |
@@ -86,6 +148,7 @@ $arguments = @(
     '-mwindows'
     "-I$workspaceRoot"
     "-I$(Join-Path $workspaceRoot 'include')"
+    "-I$generatedDirectory"
 )
 
 foreach ($changedSource in $changedSources) {
@@ -105,7 +168,9 @@ foreach ($changedSource in $changedSources) {
 }
 
 $needsLink = -not (Test-Path -LiteralPath $outputFile -PathType Leaf) -or
-    $changedSources.Count -gt 0
+    $changedSources.Count -gt 0 -or
+    (Get-Item -LiteralPath $resourceObject).LastWriteTimeUtc -gt
+        (Get-Item -LiteralPath $outputFile).LastWriteTimeUtc
 
 if (-not $needsLink) {
     $newestObjectTime = (
@@ -124,6 +189,7 @@ if (-not $needsLink) {
 
 $linkArguments = $arguments + @(
     @($objectFiles | ForEach-Object { $_ })
+    $resourceObject
     '-L'
     (Join-Path $workspaceRoot 'lib')
     '-o'
@@ -132,6 +198,9 @@ $linkArguments = $arguments + @(
     '-lopengl32'
     '-lgdi32'
     '-lwinmm'
+    '-static'
+    '-static-libgcc'
+    '-static-libstdc++'
 )
 
 Write-Host "Linking $($objectFiles.Count) object file(s) -> $outputFile"

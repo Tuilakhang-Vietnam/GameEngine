@@ -21,7 +21,7 @@
 namespace
 {
 constexpr int shadowMapSize = 1024;
-constexpr unsigned shadowUpdateInterval = 2;
+constexpr unsigned shadowUpdateInterval = 1;
 constexpr int maxLodLevels = 2;
 constexpr float lodDistances[] = {12.0f, 24.0f};
 constexpr int shadowSlot = 10;
@@ -458,20 +458,6 @@ const Model *Render::SelectLod(
 void Render::SetAllModelShaders(ge::Shader &shader)
 {
     SetModelShader(partModel_, shader);
-    for (auto &entry : meshLods_)
-    {
-        for (Model &lod : entry.second)
-        {
-            for (int materialIndex = 0; materialIndex < lod.materialCount; ++materialIndex)
-            {
-                lod.materials[materialIndex].shader = {rlGetShaderIdDefault(), nullptr};
-            }
-            UnloadModel(lod);
-        }
-    }
-    meshLods_.clear();
-    modelInfo_.clear();
-
     for (auto &entry : meshModels_)
     {
         SetModelShader(entry.second, shader);
