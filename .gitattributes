@@ -1,0 +1,2 @@
+# Tell GitHub Linguist to classify Luau scripts as Lua.
+*.luau linguist-language=Lua
