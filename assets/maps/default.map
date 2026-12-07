@@ -1,0 +1,48 @@
+# A map has one game containing one workspace; properties use "key = value;".
+# Vectors use comma-separated braces. Material types: Plastic, SmoothPlastic, Metal.
+# Material color is RGB in [0, 1]; parts reference materials by name.
+# Workspace gravity and Part anchored, collision, friction, and elasticity are configurable.
+# Any instance can attach one or more scripts with: script = src/lua/example.luau;
+game Game {
+    workspace Workspace {
+        parent = Game;
+        script = src/lua/main.luau;
+        gravity = 25;
+
+        camera Camera {
+            parent = Workspace;
+            position = {6, 5, 8};
+            target = {0, 0.5, 0};
+            up = {0, 1, 0};
+            fov = 45;
+        };
+
+        material GroundMaterial {
+            parent = Workspace;
+            type = SmoothPlastic;
+            color = {0.62, 0.67, 0.72};
+        };
+
+        material BlueMetal {
+            parent = Workspace;
+            type = Metal;
+            color = {0.16, 0.30, 0.58};
+        };
+
+        part Baseplate {
+            parent = Workspace;
+            position = {0, -0.5, 0};
+            size = {128, 1, 128};
+            material = GroundMaterial;
+            anchored = true;
+        };
+
+        part Crate {
+            parent = Workspace;
+            position = {0, 3, 6};
+            size = {1, 1, 1};
+            material = BlueMetal;
+        };
+
+    };
+};

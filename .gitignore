@@ -1,0 +1,17 @@
+# Build outputs
+/build/
+*.exe
+*.o
+*.obj
+*.d
+
+# Runtime binaries
+*.dll
+
+# Editor and OS files
+.vs/
+.vscode/ipch/
+*.user
+*.suo
+Thumbs.db
+.DS_Store
