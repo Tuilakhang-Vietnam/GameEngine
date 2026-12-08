@@ -25,7 +25,7 @@ game Game {
 
         material BlueMetal {
             parent = Workspace;
-            type = Metal;
+            type = Plastic;
             color = {0.16, 0.30, 0.58};
         };
 
